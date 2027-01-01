@@ -86,7 +86,6 @@ header{position:relative}header.pic{min-height:230px;display:flex;flex-direction
 #mic{width:100%;margin-bottom:8px;background:#0b6fb8}
 #hi{margin:30px 0 0;font-weight:700}header{transition:background-image .8s}
 :root.night{--bg:#120f1f;--card:#241e3a;--ink:#fff;--mut:#cbc4e4;--line:#4a4170;color-scheme:dark}
-#mem{display:flex;gap:16px;align-items:center;padding:12px}#mem .tile{width:84px;flex:none;aspect-ratio:1;padding:4px}#mem p{margin:0;font-weight:700}
 section[data-tab]:not([hidden]){animation:f .35s}
 .conf{position:fixed;z-index:20;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){.conf{display:none}section[data-tab]:not([hidden]){animation:none}}
@@ -111,7 +110,6 @@ section[data-tab]:not([hidden]){animation:f .35s}
 
   </section>
   <section data-tab="write" hidden>
-  <div class="card" id="mem" hidden></div>
   <div class="card" id="newc">
     <h2>আজ কেমন কাটল? ✨</h2>
     <div class="row">
@@ -122,10 +120,9 @@ section[data-tab]:not([hidden]){animation:f .35s}
     <div class="row" hidden>
       <div><label>শিরোনাম (না লিখলেও চলবে)</label><input type="text" id="ft"></div>
     </div>
-    <select id="kind" aria-label="ধরন"><option value="">📖 ডায়েরির পাতা</option><option value="word">🗣️ মুখের বুলি</option><option value="letter">💌 ভবিষ্যতের চিঠি</option></select>
-    <label id="ol" hidden>চিঠি খুলবে<input type="date" id="od" value="2044-07-11"></label>
     <div class="chips" id="ideas"></div>
     <button id="mic" type="button">🗣️ Speak to Write</button>
+    <p class="sub">বলা শেষে "সেভ করো" বললেই সেভ হবে।</p>
     <textarea id="fx" placeholder="আজকের কথা লেখো..."></textarea>
     <div class="ab">
       <label class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take Photo<input type="file" id="fp" accept="image/*" capture="environment" hidden></label>
@@ -223,8 +220,7 @@ $('save').onclick=async()=>{
   if(new Date(y,m-1,d).getMonth()!==m-1)return msg('এই তারিখটা ঠিক নেই, আবার দেখো।');
   const title=$('ft').value.trim(),text=$('fx').value.trim();
   if(!title&&!text&&!att.length)return msg('কিছু লেখো, অথবা ছবি/ভিডিও/অডিও দাও।');
-  const kind=$('kind').value,open=kind==='letter'?$('od').value:'';
-  if(kind==='letter'&&!open)return msg('চিঠি কবে খুলবে, সেই তারিখ দাও।');
+  const kind='',open='';
   const e={id:Date.now(),d,m,y,title,text,kind,open,fav:false,files:att};
   const ok=await dbPut(e);entries.push(e);att=[];showAtt();
   $('ft').value='';$('fx').value='';if(ok){draft()}
@@ -402,7 +398,6 @@ async function lockStorage(){
 /* ---------- extras ---------- */
 function locked(e){if(e.kind!=='letter'||!e.open)return false;return new Date(e.open+'T00:00')>new Date()}
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
-$('kind').onchange=()=>$('ol').hidden=$('kind').value!=='letter';
 const cover=()=>{const c=get('cover'),h=document.querySelector('header');if(c){h.style.background=`linear-gradient(#0002,#000b),url(${c}) center/cover`;h.classList.add('pic')}};
 $('cov').onclick=()=>$('cf').click();
 $('cf').onchange=async()=>{const f=$('cf').files[0];if(!f)return;try{const b=await createImageBitmap(f),r=Math.min(1,1000/b.width),c=document.createElement('canvas');c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(!put('cover',c.toDataURL('image/jpeg',.82)))throw 0;cover()}catch(e){toast('এই ছবিটা কভার করা গেল না।')}};
@@ -434,7 +429,9 @@ $('pdf').onclick=async()=>{const y=new Date().getFullYear(),all=entries.filter(e
 const stop=()=>{if(r)r.stop()};
 b.onclick=()=>{if(r)return stop();if(!SR)return toast('এই ব্রাউজারে কথা থেকে লেখা চলে না। Chrome-এ চেষ্টা করো।');
   const x=$('fx'),base=x.value?x.value.trimEnd()+' ':'';r=new SR();r.lang='bn-BD';r.continuous=true;r.interimResults=true;
-  r.onresult=e=>{x.value=base+[...e.results].map(a=>a[0].transcript.trim()).join(' ');x.dispatchEvent(new Event('input'))};
+  r.onresult=e=>{const all=[...e.results],cmd=/(^|\s)(সেভ\s*(করো|কর|করুন|করে দাও)|save( it)?)[।.!\s]*$/i;let said=all.map(a=>a[0].transcript.trim()).join(' ');
+    const go_=all[all.length-1].isFinal&&cmd.test(said);if(go_)said=said.replace(cmd,'');
+    x.value=(base+said).trim();x.dispatchEvent(new Event('input'));if(go_)$('save').click()};
   r.onerror=e=>{if(e.error!=='aborted')toast(e.error==='not-allowed'?'মাইক ব্যবহারের অনুমতি দাও।':e.error==='network'?'ইন্টারনেট সংযোগ দেখো।':'কথা ধরা গেল না, আবার চেষ্টা করো।')};
   r.onend=()=>{r=null;b.textContent=idle};
   try{r.start();b.textContent='⏹️ Listening... Tap to Stop'}catch(e){r=null;toast('শুরু করা গেল না, আবার চেষ্টা করো।')}};
@@ -447,16 +444,12 @@ let turn=0;
 function rotate(){const list=[get('cover'),...photos().slice(-5).map(x=>url(x.f))].filter(Boolean),h=document.querySelector('header');
   if(!list.length){if(h.classList.contains('pic')){h.classList.remove('pic');h.style.background=get('theme')||''}return}
   h.style.background=`linear-gradient(#0003,#000b),url("${list[turn++%list.length]}") center/cover`;h.classList.add('pic')}
-let memo=null;
-function memory(){const all=photos(),box=$('mem');box.hidden=!all.length;if(!all.length)return;
-  if(!memo||!all.some(x=>x.f===memo.f))memo=all[Math.floor(Math.random()*all.length)];
-  const t=document.createElement('p');t.textContent=`✨ আজকের স্মৃতি: ${dateText(memo.e)}`;box.replaceChildren(tile(memo,[memo],0),t)}
 function confetti(){for(let i=0;i<40;i++){const c=document.createElement('span');c.className='conf';c.style.cssText=`left:${Math.random()*100}%;background:hsl(${i*37},90%,60%);animation-delay:${Math.random()*.6}s`;document.body.appendChild(c);setTimeout(()=>c.remove(),3000)}}
-$('nav').addEventListener('click',()=>{memory();greet()});
+$('nav').addEventListener('click',()=>{greet()});
 setInterval(()=>{if(!document.hidden)rotate()},5000);greet();
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-(async()=>{db=await openDB();entries=await dbAll();render();go('write');rotate();memory();lockStorage()})();
+(async()=>{db=await openDB();entries=await dbAll();render();go('write');rotate();lockStorage()})();
 </script>
 </body>
 </html>
