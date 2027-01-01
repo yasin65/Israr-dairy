@@ -1,0 +1,26 @@
+{
+ "name": "ইশরার ডায়েরি",
+ "short_name": "ইশরার ডায়েরি",
+ "description": "বাচ্চাদের ডায়েরি",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#f5f2ff",
+ "theme_color": "#7c5cff",
+ "lang": "bn",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
