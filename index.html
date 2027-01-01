@@ -441,10 +441,15 @@ $('pdf').onclick=async()=>{const y=new Date().getFullYear(),all=entries.filter(e
 const stop=()=>{if(r)r.stop()};
 b.onclick=()=>{if(r)return stop();if(!SR)return toast('এই ব্রাউজারে কথা থেকে লেখা চলে না। Chrome-এ চেষ্টা করো।');
   const x=$('fx'),base=x.value?x.value.trimEnd()+' ':'';r=new SR();r.lang='bn-BD';r.continuous=true;r.interimResults=true;
-  r.onresult=e=>{const all=[...e.results],cmd=/(^|\s)(সেভ\s*(করো|কর|করুন|করে দাও)|save( it)?)[।.!\s]*$/i;let said=all.map(a=>a[0].transcript.trim()).join(' ');
+  r.onresult=e=>{const all=[...e.results],cmd=/(^|\s)(সেভ\s*(করো|কর|করুন|করে দাও)|save( it)?)[।.!\s]*$/i;let parts=base.trim()?[base.trim()]:[];const had=parts.length;
+    all.forEach(a=>{const t=a[0].transcript.trim(),c=t.replace(/[।.!]/g,'');
+      if(a.isFinal&&/^(সব (মুছে দাও|মুছো)|clear all|delete all)$/i.test(c)){undoText=parts.join(' ');parts=[]}
+      else if(a.isFinal&&/^(মুছে দাও|delete last)$/i.test(c)){undoText=parts.join(' ');if(parts.length>had)parts.pop();else if(parts.length)parts=[cut(parts[0])]}
+      else parts.push(t)});
+    let said=parts.join(' ');
     const go_=all[all.length-1].isFinal&&cmd.test(said);if(go_)said=said.replace(cmd,'');
-    const quit=/(মাইক\s*(অফ|বন্ধ(\s*করো)?)|mi(c|ke) off)[।.!\s]*$/i;const end=all[all.length-1].isFinal&&quit.test(said);if(end)said=said.replace(quit,'');
-    x.value=(base+said).trim();if(end){r.onresult=null;r.stop();$('vc').classList.contains('on')&&$('vc').click()}x.dispatchEvent(new Event('input'));if(go_)$('save').click()};
+    const quit=/(মাইক\s*(অফ|বন্ধ)(\s*করো)?|mi(c|ke) (off|close|stop))[।.!\s]*$/i;const end=all[all.length-1].isFinal&&quit.test(said);if(end)said=said.replace(quit,'');
+    x.value=said.trim();if(end){r.onresult=null;r.stop();$('vc').classList.contains('on')&&$('vc').click()}x.dispatchEvent(new Event('input'));if(go_)$('save').click()};
   r.onerror=e=>{if(e.error!=='aborted')toast(e.error==='not-allowed'?'মাইক ব্যবহারের অনুমতি দাও।':e.error==='network'?'ইন্টারনেট সংযোগ দেখো।':'কথা ধরা গেল না, আবার চেষ্টা করো।')};
   r.onend=()=>{r=null;b.textContent=idle};
   try{r.start();b.textContent='⏹️ Listening... Tap to Stop'}catch(e){r=null;toast('শুরু করা গেল না, আবার চেষ্টা করো।')}};
@@ -471,12 +476,28 @@ const WORDS={'mic off':'mic off|mike off|mic of|my cough|mic up|stop mic|close m
  more:'more|show more|load more|see more',open:'open|open it|play|view',next:'next|next one|forward|nest',previous:'previous|back|go back|before',
  download:'download|save to phone|down load',close:'close|cancel|exit|clothes|close it','back up now':'back up now|backup now|take backup',backup:'backup|back up',
  album:'album|albums|elbum|open album',diary:'diary|dairy|daily|home|open diary',write:'write|right|white|new page|likho',delete:'delete|remove',yes:'yes'};
+Object.entries({'mic off':'mike bondho|mic bondo|off koro|মাইক অফ|মাইক বন্ধ|অফ|বন্ধ মাইক',help:'সাহায্য|হেল্প',
+ save:'save koro|safe koro|sef koro|shave koro|save karo|saif|sev koro|সেভ|সেভ করো|সেফ করো|রাখো',speak:'speak koro|likhbo|lekha shuru|লেখা শুরু|স্পিক',
+ 'take photo':'photo tulo|chobi tolo|chobi tulo|ছবি তোলো|ফটো তোলো','record video':'video record koro|video tolo|ভিডিও করো|ভিডিও রেকর্ড','record audio':'audio record koro|অডিও করো|অডিও রেকর্ড',
+ stop:'stop koro|thamao|thama|থামাও|স্টপ',gallery:'gallery kholo|গ্যালারি',videos:'video dekhao|ভিডিও দেখাও',photos:'photo dekhao|chobi dekhao|ছবি দেখাও',slideshow:'slide show koro|স্লাইড শো|স্লাইডশো',
+ more:'aro dekhao|aro|আরও|আরো দেখাও',open:'kholo|khulo|open koro|খোলো',next:'porer|porer ta|next koro|পরের',previous:'ager|ager ta|back koro|আগের',download:'download koro|namao|নামাও|ডাউনলোড',
+ close:'close koro|bondho koro|cancel koro|bondho|বন্ধ|বন্ধ করো|বাতিল','back up now':'backup koro|backup nao|ব্যাকআপ নাও',backup:'ব্যাকআপ',album:'album kholo|অ্যালবাম',diary:'diary kholo|ডায়েরি|ডায়রি',write:'lekho|likho|লেখো',
+ delete:'delete koro|মুছো|ডিলিট',yes:'ha|haan|হ্যাঁ'}).forEach(([k,v])=>WORDS[k]+='|'+v);
+Object.assign(WORDS,{'clear all':'clear all|delete all|erase all|sob muche dao|sob delete|সব মুছে দাও|সব মুছো',
+ 'delete last':'delete last|erase|remove last|muche dao|মুছে দাও',undo:'undo|firiye dao|ফিরিয়ে দাও'});
+let undoText=null;
+const setText=v=>{$('fx').value=v;$('fx').dispatchEvent(new Event('input'))};
+const cut=t=>t.replace(/\s*\S+\s*$/,'');
+Object.entries({'record video':'recod video|rekord video|record vidio|recorded video','record audio':'recod audio|rekord audio|record odio|recorded audio',help:'halp|helf|held',gallery:'gallary|galery|gelary',undo:'undu|un do|firot dao',yes:'yeah|yep|hae',delete:'delet|dilit|deleat',
+ 'delete last':'delete lost|last delete',save:'seve|sayv',speak:'spik|speek',stop:'stap|estop',next:'necks|text one',previous:'privious|previus',close:'klose|cloze',album:'alboom|all bum',
+ diary:'dyari|daiari',write:'rite|writing',download:'downlod|dawnload',open:'opan|oben',more:'mor|moor',slideshow:'slide so|slideso',backup:'back op|bekap',videos:'vidio|vedio',photos:'foto|fotos'}).forEach(([k,v])=>WORDS[k]+='|'+v);
+WORDS['mic off']+='|mic close|close microphone|microphone off|mic offline|my off|mike of|mic hoff|make off|might off|nike off|mic up off|my cup|mic band|mike band|mic bandh|mic stop|stop microphone|mic bondho koro|mike off koro|mic off karo|off karo|off koro dao|chup|chup koro|quiet|silent|bas|মাইক অফ করো|মাইক বন্ধ করো|অফ করো|চুপ|চুপ করো|থাক বন্ধ';
 const LIST=Object.entries(WORDS).flatMap(([k,v])=>v.split('|').map(w=>[k,w])).sort((a,b)=>b[1].length-a[1].length);
 const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(r[j-1]+1,p[j]+1,p[j-1]+(a[i-1]!==b[j-1]));p=r}return p[b.length]};
-function canon(alts){const clean=alts.map(a=>a.toLowerCase().replace(/[^a-z0-9 ]/g,'').trim());
+function canon(alts){const clean=alts.map(a=>a.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff ]/g,'').trim());
   const find=clean.find(t=>/^(search|find) /.test(t));if(find)return find.replace(/^find/,'search');
   for(const t of clean)for(const [k,w] of LIST)if((' '+t+' ').includes(' '+w+' '))return k;
-  let best=null,top=.7;for(const t of clean){if(t.split(' ').length>4)continue;for(const [k,w] of LIST){if(k==='delete'||k==='yes'||w.length<4)continue;
+  let best=null,top=.62;for(const t of clean){if(t.split(' ').length>4)continue;for(const [k,w] of LIST){if(/delete|yes|clear/.test(k)||w.length<4)continue;
     const x=t.replace(/ /g,''),y=w.replace(/ /g,''),sc=1-dist(x,y)/Math.max(x.length,y.length);if(sc>top){top=sc;best=k}}}return best}
 function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...document.querySelectorAll('.ov')].pop();
   if(has('mic off|stop listening'))return off(),true;
@@ -491,6 +512,8 @@ function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...docu
     else if(has('close|cancel'))press(ov,'Close')||press(ov,'Cancel')||ov.remove();
     else return false;return true}
   const q=t.match(/\bsearch\s+(?:for\s+)?(.+)/i);
+  if(!q&&has('clear all|delete last|undo')){if(tab!=='write')return false;const v=$('fx').value;
+    if(has('undo')){if(undoText!==null){setText(undoText);undoText=null}}else{undoText=v;setText(has('clear all')?'':cut(v))}return true}
   if(q)go('home'),$('qs').value=q[1].replace(/\.$/,''),render();
   else if(has('save|safe'))tab==='write'&&$('save').click();
   else if(has('speak|start writing|dictate')){go('write');$('mic').click()}
@@ -511,7 +534,11 @@ function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...docu
   else return false;return true}
 function listen(){if(!on||c)return;if(dictating())return setTimeout(listen,800);
   c=new SR();c.lang='en-IN';c.maxAlternatives=4;
-  c.onresult=e=>{if(dictating())return;const alts=Array.from(e.results[0],a=>a.transcript.trim());toast('🎙️ '+alts[0]);const k=canon(alts);if(!k||!run(k))toast('Not understood: '+alts[0]+' (say "help")')};
+  let tm;const me=c;me.onresult=e=>{if(dictating())return;clearTimeout(tm);const res=e.results[0],alts=Array.from(res,a=>a.transcript.trim());
+    const act=()=>{toast('🎙️ '+alts[0]);const k=canon(alts);if(!k||!run(k))toast('Not understood: '+alts[0]+' (say "help")')};
+    if(res.isFinal!==false)return act();
+    const t=alts[0].toLowerCase();if(LIST.some(([k,w])=>w===t&&!/delete|yes|clear/.test(k)))tm=setTimeout(()=>{me.onresult=null;me.abort();act()},450)};
+  c.interimResults=true;
   c.onerror=e=>{if(['not-allowed','service-not-allowed','network','audio-capture'].includes(e.error)){off();toast('মাইক চালু করা গেল না। অনুমতি আর ইন্টারনেট দেখো।')}};
   c.onend=()=>{c=null;setTimeout(listen,500)};
   try{c.start()}catch(e){c=null;off()}}
