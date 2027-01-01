@@ -443,7 +443,8 @@ b.onclick=()=>{if(r)return stop();if(!SR)return toast('এই ব্রাউজ
   const x=$('fx'),base=x.value?x.value.trimEnd()+' ':'';r=new SR();r.lang='bn-BD';r.continuous=true;r.interimResults=true;
   r.onresult=e=>{const all=[...e.results],cmd=/(^|\s)(সেভ\s*(করো|কর|করুন|করে দাও)|save( it)?)[।.!\s]*$/i;let said=all.map(a=>a[0].transcript.trim()).join(' ');
     const go_=all[all.length-1].isFinal&&cmd.test(said);if(go_)said=said.replace(cmd,'');
-    x.value=(base+said).trim();x.dispatchEvent(new Event('input'));if(go_)$('save').click()};
+    const quit=/(মাইক\s*(অফ|বন্ধ(\s*করো)?)|mi(c|ke) off)[।.!\s]*$/i;const end=all[all.length-1].isFinal&&quit.test(said);if(end)said=said.replace(quit,'');
+    x.value=(base+said).trim();if(end){r.onresult=null;r.stop();$('vc').classList.contains('on')&&$('vc').click()}x.dispatchEvent(new Event('input'));if(go_)$('save').click()};
   r.onerror=e=>{if(e.error!=='aborted')toast(e.error==='not-allowed'?'মাইক ব্যবহারের অনুমতি দাও।':e.error==='network'?'ইন্টারনেট সংযোগ দেখো।':'কথা ধরা গেল না, আবার চেষ্টা করো।')};
   r.onend=()=>{r=null;b.textContent=idle};
   try{r.start();b.textContent='⏹️ Listening... Tap to Stop'}catch(e){r=null;toast('শুরু করা গেল না, আবার চেষ্টা করো।')}};
@@ -462,6 +463,21 @@ const press=(root,word)=>{const b=[...root.querySelectorAll('button')].find(x=>x
 const ask=(label,id)=>{const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="pad sheet"><button></button><button class="ghost">Cancel</button></div>';const b=o.querySelector('button');b.textContent=label;b.onclick=()=>$(id).click();o.onclick=()=>o.remove();document.body.appendChild(o)};
 const help=()=>{const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="pad"><h2>🎙️ Voice commands</h2><p style="white-space:pre-line">write, diary, album, backup\nspeak (to write), save\ntake photo, gallery\nrecord video, record audio, stop\nshow videos, show photos, open\nnext, previous, download, delete, yes, close\nslideshow, show more, back up now\nsearch (then the word)\nmic off</p></div>';o.onclick=()=>o.remove();document.body.appendChild(o)};
 const filt=n=>{go('album');press($('flt'),n)};
+const WORDS={'mic off':'mic off|mike off|mic of|my cough|mic up|stop mic|close mic|mute|turn off|switch off|stop listening|off|bondho|mic bondho',
+ help:'help|commands|help me|sahajjo',save:'save|safe|save it|save this|say if|shave|save koro',speak:'speak|speak to write|start writing|dictate|speech|spoke|speed|likho start',
+ 'take photo':'take photo|take a photo|take picture|camera|click photo|photo tolo|selfie','record video':'record video|video record|start video|make video|video koro',
+ 'record audio':'record audio|audio record|start audio|record sound|record voice|audio koro',stop:'stop|stop it|finish|done|thamo',gallery:'gallery|open gallery|galary',
+ videos:'videos|show videos|show video|all videos|video',photos:'photos|show photos|show photo|pictures|images|photo',slideshow:'slideshow|slide show|slide|start show',
+ more:'more|show more|load more|see more',open:'open|open it|play|view',next:'next|next one|forward|nest',previous:'previous|back|go back|before',
+ download:'download|save to phone|down load',close:'close|cancel|exit|clothes|close it','back up now':'back up now|backup now|take backup',backup:'backup|back up',
+ album:'album|albums|elbum|open album',diary:'diary|dairy|daily|home|open diary',write:'write|right|white|new page|likho',delete:'delete|remove',yes:'yes'};
+const LIST=Object.entries(WORDS).flatMap(([k,v])=>v.split('|').map(w=>[k,w])).sort((a,b)=>b[1].length-a[1].length);
+const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const r=[i];for(let j=1;j<=b.length;j++)r[j]=Math.min(r[j-1]+1,p[j]+1,p[j-1]+(a[i-1]!==b[j-1]));p=r}return p[b.length]};
+function canon(alts){const clean=alts.map(a=>a.toLowerCase().replace(/[^a-z0-9 ]/g,'').trim());
+  const find=clean.find(t=>/^(search|find) /.test(t));if(find)return find.replace(/^find/,'search');
+  for(const t of clean)for(const [k,w] of LIST)if((' '+t+' ').includes(' '+w+' '))return k;
+  let best=null,top=.7;for(const t of clean){if(t.split(' ').length>4)continue;for(const [k,w] of LIST){if(k==='delete'||k==='yes'||w.length<4)continue;
+    const x=t.replace(/ /g,''),y=w.replace(/ /g,''),sc=1-dist(x,y)/Math.max(x.length,y.length);if(sc>top){top=sc;best=k}}}return best}
 function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...document.querySelectorAll('.ov')].pop();
   if(has('mic off|stop listening'))return off(),true;
   if(has('help'))return help(),true;
@@ -494,15 +510,15 @@ function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...docu
   else if(has('write|right'))go('write');
   else return false;return true}
 function listen(){if(!on||c)return;if(dictating())return setTimeout(listen,800);
-  c=new SR();c.lang='en-US';c.maxAlternatives=4;
-  c.onresult=e=>{if(dictating())return;const alts=Array.from(e.results[0],a=>a.transcript.trim());toast('🎙️ '+alts[0]);if(!alts.some(run))toast('Not understood: '+alts[0]+' (say "help")')};
+  c=new SR();c.lang='en-IN';c.maxAlternatives=4;
+  c.onresult=e=>{if(dictating())return;const alts=Array.from(e.results[0],a=>a.transcript.trim());toast('🎙️ '+alts[0]);const k=canon(alts);if(!k||!run(k))toast('Not understood: '+alts[0]+' (say "help")')};
   c.onerror=e=>{if(['not-allowed','service-not-allowed','network','audio-capture'].includes(e.error)){off();toast('মাইক চালু করা গেল না। অনুমতি আর ইন্টারনেট দেখো।')}};
   c.onend=()=>{c=null;setTimeout(listen,500)};
   try{c.start()}catch(e){c=null;off()}}
 function off(){on=false;vb.classList.remove('on');if(c)c.abort()}
-vb.onclick=e=>{e.stopPropagation();if(on)return off();if(!SR)return toast('এই ব্রাউজারে ভয়েস চলে না। Chrome-এ চেষ্টা করো।');on=true;vb.classList.add('on');toast('Listening... say "help" to see commands');listen()};
-$('mic').addEventListener('click',e=>{if(!c)return;e.stopImmediatePropagation();const old=c;
-  old.onresult=null;old.onend=()=>{c=null;setTimeout(()=>{$('mic').click();setTimeout(listen,1200)},300)};old.abort()},true)}
+vb.onclick=e=>{e.stopPropagation();if(dictating()){$('mic').click();return off()}if(on)return off();if(!SR)return toast('এই ব্রাউজারে ভয়েস চলে না। Chrome-এ চেষ্টা করো।');on=true;vb.classList.add('on');toast('Listening... say "help" to see commands');listen()};
+$('mic').addEventListener('click',e=>{if(!c)return;e.stopImmediatePropagation();const old=c;let done=0;
+  old.onresult=null;old.onend=()=>{if(done++)return;c=null;setTimeout(()=>{$('mic').click();setTimeout(listen,1200)},300)};old.abort()},true)}
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 (async()=>{db=await openDB();entries=await dbAll();render();go('write');lockStorage()})();
