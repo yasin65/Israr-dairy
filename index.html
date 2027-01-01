@@ -460,48 +460,49 @@ night();
 const dictating=()=>$('mic').textContent.includes('Listening');
 const press=(root,word)=>{const b=[...root.querySelectorAll('button')].find(x=>x.textContent.includes(word));if(b)b.click();return !!b};
 const ask=(label,id)=>{const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="pad sheet"><button></button><button class="ghost">Cancel</button></div>';const b=o.querySelector('button');b.textContent=label;b.onclick=()=>$(id).click();o.onclick=()=>o.remove();document.body.appendChild(o)};
-const help=()=>{const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="pad"><h2>🎙️ যা বলতে পারো</h2><p style="white-space:pre-line">লেখো, ডায়েরি, অ্যালবাম, ব্যাকআপ\nলেখা শুরু, সেভ করো\nছবি তোলো, গ্যালারি\nভিডিও করো, অডিও করো, থামাও\nভিডিও দেখাও, ছবি দেখাও, খোলো\nপরের, আগের, নামাও, মুছো, হ্যাঁ, বন্ধ করো\nস্লাইডশো, আরও দেখাও, ব্যাকআপ নাও\nখোঁজো (তারপর শব্দটা)\nমাইক বন্ধ</p></div>';o.onclick=()=>o.remove();document.body.appendChild(o)};
+const help=()=>{const o=document.createElement('div');o.className='ov';o.innerHTML='<div class="pad"><h2>🎙️ Voice commands</h2><p style="white-space:pre-line">write, diary, album, backup\nspeak (to write), save\ntake photo, gallery\nrecord video, record audio, stop\nshow videos, show photos, open\nnext, previous, download, delete, yes, close\nslideshow, show more, back up now\nsearch (then the word)\nmic off</p></div>';o.onclick=()=>o.remove();document.body.appendChild(o)};
 const filt=n=>{go('album');press($('flt'),n)};
-function run(t){const has=x=>new RegExp(x,'i').test(t),ov=[...document.querySelectorAll('.ov')].pop();
-  if(has('মাইক বন্ধ|stop listening'))return off();
-  if(has('সাহায্য|help'))return help();
+function run(t){const has=x=>new RegExp('\\b('+x+')\\b','i').test(t),ov=[...document.querySelectorAll('.ov')].pop();
+  if(has('mic off|stop listening'))return off(),true;
+  if(has('help'))return help(),true;
   if(ov){const del=[...ov.querySelectorAll('button')].find(b=>/Delete|Tap again/.test(b.textContent));
-    if(has('থামাও|stop')&&ov.querySelector('#rstop'))return ov.querySelector('#rstop').click();
-    if(has('পরের|next'))return press(ov,'▶');
-    if(has('আগের|previous'))return press(ov,'◀');
-    if(has('নামাও|ডাউনলোড|download'))return press(ov,'Download');
-    if(del&&has('হ্যাঁ|yes'))return del.dataset.s&&del.click();
-    if(del&&has('মুছ|delete'))return del.dataset.s||del.click();
-    if(has('বন্ধ|বাতিল|close|cancel'))return press(ov,'Close')||press(ov,'Cancel')||ov.remove();
-    return}
-  const q=t.match(/(?:খোঁজো|খুঁজো|search)\s+(.+)/i);
-  if(q){go('home');$('qs').value=q[1].replace(/[।.]$/,'');return render()}
-  if(has('সেভ|save'))return tab==='write'&&$('save').click();
-  if(has('লেখা শুরু|লিখব|speak')){go('write');c&&c.abort();return $('mic').click()}
-  if(has('ছবি তোলো|ছবি তুলব|take photo'))return go('write'),ask('📷 Take Photo','fp');
-  if(has('গ্যালারি|gallery'))return go('write'),ask('🖼️ Open Gallery','fi');
-  if(has('ভিডিও কর|record video'))return go('write'),$('rv').click();
-  if(has('অডিও কর|অডিও রেকর্ড|record audio'))return go('write'),$('ra').click();
-  if(has('ভিডিও দেখ|videos'))return filt('Videos');
-  if(has('ছবি দেখ|photos'))return filt('Photos');
-  if(has('স্লাইড|slide'))return $('ss').click();
-  if(has('আরও|আরো|more'))return press(document.querySelector('section[data-tab]:not([hidden])'),'Show');
-  if(has('খোলো|open')){const x=document.querySelector('section:not([hidden]) .tile');return x&&x.click()}
-  if(has('ব্যাকআপ নাও|back up'))return go('backup'),$('bk').click();
-  if(has('ব্যাকআপ|backup'))return go('backup');
-  if(has('অ্যালবাম|এলবাম|album'))return go('album');
-  if(has('ডায়েরি|ডায়রি|diary'))return go('home');
-  if(has('লেখো|লিখো|write'))return go('write');
-  toast('বুঝতে পারিনি: '+t+' ("সাহায্য" বলো)')}
+    if(has('stop')&&ov.querySelector('#rstop'))ov.querySelector('#rstop').click();
+    else if(has('next'))press(ov,'▶');
+    else if(has('previous|back'))press(ov,'◀');
+    else if(has('download'))press(ov,'Download');
+    else if(del&&has('yes'))del.dataset.s&&del.click();
+    else if(del&&has('delete'))del.dataset.s||del.click();
+    else if(has('close|cancel'))press(ov,'Close')||press(ov,'Cancel')||ov.remove();
+    else return false;return true}
+  const q=t.match(/\bsearch\s+(?:for\s+)?(.+)/i);
+  if(q)go('home'),$('qs').value=q[1].replace(/\.$/,''),render();
+  else if(has('save|safe'))tab==='write'&&$('save').click();
+  else if(has('speak|start writing|dictate')){go('write');$('mic').click()}
+  else if(has('take (a )?(photo|picture)'))go('write'),ask('📷 Take Photo','fp');
+  else if(has('gallery'))go('write'),ask('🖼️ Open Gallery','fi');
+  else if(has('record (a )?video'))go('write'),$('rv').click();
+  else if(has('record (an )?audio'))go('write'),$('ra').click();
+  else if(has('videos'))filt('Videos');
+  else if(has('photos'))filt('Photos');
+  else if(has('slide ?show'))$('ss').click();
+  else if(has('more'))press(document.querySelector('section[data-tab]:not([hidden])'),'Show');
+  else if(has('open')){const x=document.querySelector('section:not([hidden]) .tile');x&&x.click()}
+  else if(has('back ?up now'))go('backup'),$('bk').click();
+  else if(has('back ?up'))go('backup');
+  else if(has('album'))go('album');
+  else if(has('diary|dairy'))go('home');
+  else if(has('write|right'))go('write');
+  else return false;return true}
 function listen(){if(!on||c)return;if(dictating())return setTimeout(listen,800);
-  c=new SR();c.lang='bn-BD';
-  c.onresult=e=>{const t=e.results[0][0].transcript.trim();if(!dictating()){toast('🎙️ '+t);run(t)}};
+  c=new SR();c.lang='en-US';c.maxAlternatives=4;
+  c.onresult=e=>{if(dictating())return;const alts=Array.from(e.results[0],a=>a.transcript.trim());toast('🎙️ '+alts[0]);if(!alts.some(run))toast('Not understood: '+alts[0]+' (say "help")')};
   c.onerror=e=>{if(['not-allowed','service-not-allowed','network','audio-capture'].includes(e.error)){off();toast('মাইক চালু করা গেল না। অনুমতি আর ইন্টারনেট দেখো।')}};
   c.onend=()=>{c=null;setTimeout(listen,500)};
   try{c.start()}catch(e){c=null;off()}}
 function off(){on=false;vb.classList.remove('on');if(c)c.abort()}
-vb.onclick=e=>{e.stopPropagation();if(on)return off();if(!SR)return toast('এই ব্রাউজারে ভয়েস চলে না। Chrome-এ চেষ্টা করো।');on=true;vb.classList.add('on');toast('শুনছি... "সাহায্য" বললে সব command দেখাবে');listen()};
-$('mic').addEventListener('click',()=>c&&c.abort(),true)}
+vb.onclick=e=>{e.stopPropagation();if(on)return off();if(!SR)return toast('এই ব্রাউজারে ভয়েস চলে না। Chrome-এ চেষ্টা করো।');on=true;vb.classList.add('on');toast('Listening... say "help" to see commands');listen()};
+$('mic').addEventListener('click',e=>{if(!c)return;e.stopImmediatePropagation();const old=c;
+  old.onresult=null;old.onend=()=>{c=null;setTimeout(()=>{$('mic').click();setTimeout(listen,1200)},300)};old.abort()},true)}
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 (async()=>{db=await openDB();entries=await dbAll();render();go('write');lockStorage()})();
